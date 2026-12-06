@@ -1,0 +1,694 @@
+#VRML_SIM R2025a utf8
+
+# Indoor office / lab environment for CMEXAIII mecanum robot Webots simulation.
+# Self-contained: uses only built-in Webots nodes, no EXTERNPROTOs, so the
+# world loads instantly without any download or local PROTO installation.
+#
+# Layout: two connected rooms (7 x 12 m each) with a 1.5 m door opening,
+# scattered box obstacles, and tables along the walls.
+#
+# Coordinate system (Webots NUE):  X = East / right,  Y = up,  Z = South / backward
+# Robot faces  -Z  (north) by default.
+#
+# Room A (left):  X in [-7, 0],  Z in [-6, 6]
+# Room B (right): X in [ 0, 7],  Z in [-6, 6]
+# Doorway: on dividing wall at X = 0, Z in [-0.75, 0.75]
+
+WorldInfo {
+  title "CMEXAIII Indoor Office"
+  info [
+    "Webots R2025a simulation for CME Research CMEXAIII mecanum robot"
+    "Two-room office layout, 14 x 12 m total area"
+    "Uses webots_ros2_control and mecanum_drive_controller"
+  ]
+  basicTimeStep 32
+  coordinateSystem "NUE"
+}
+
+Viewpoint {
+  fieldOfView 0.9
+  orientation -0.326 -0.318 -0.89 1.61
+  position -1.6 18.5 -13.3
+}
+
+Background {
+  skyColor [
+    0.55 0.65 0.78
+  ]
+}
+
+DirectionalLight {
+  ambientIntensity 0.5
+  direction -0.4 -1 -0.3
+  intensity 0.9
+  castShadows TRUE
+}
+
+DirectionalLight {
+  ambientIntensity 0.3
+  direction 0.5 -0.5 0.4
+  intensity 0.4
+}
+
+# ── Floor ─────────────────────────────────────────────────────────────────────
+DEF FLOOR Solid {
+  translation 0 -0.025 0
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.78 0.65 0.45
+        roughness 0.9
+        metalness 0.0
+      }
+      geometry Box {
+        size 14 0.05 12
+      }
+    }
+  ]
+  name "floor"
+  boundingObject Box {
+    size 14 0.05 12
+  }
+}
+
+# ── Outer walls ───────────────────────────────────────────────────────────────
+# North wall  (z = -6)
+DEF NORTH_WALL Solid {
+  translation 0 1.25 -6
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.92 0.90 0.85
+        roughness 1.0
+        metalness 0.0
+      }
+      geometry Box {
+        size 14 2.5 0.2
+      }
+    }
+  ]
+  name "north_wall"
+  boundingObject Box {
+    size 14 2.5 0.2
+  }
+}
+
+# South wall  (z = +6)
+DEF SOUTH_WALL Solid {
+  translation 0 1.25 6
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.92 0.90 0.85
+        roughness 1.0
+        metalness 0.0
+      }
+      geometry Box {
+        size 14 2.5 0.2
+      }
+    }
+  ]
+  name "south_wall"
+  boundingObject Box {
+    size 14 2.5 0.2
+  }
+}
+
+# West wall  (x = -7)
+DEF WEST_WALL Solid {
+  translation -7 1.25 0
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.92 0.90 0.85
+        roughness 1.0
+        metalness 0.0
+      }
+      geometry Box {
+        size 0.2 2.5 12
+      }
+    }
+  ]
+  name "west_wall"
+  boundingObject Box {
+    size 0.2 2.5 12
+  }
+}
+
+# East wall  (x = +7)
+DEF EAST_WALL Solid {
+  translation 7 1.25 0
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.92 0.90 0.85
+        roughness 1.0
+        metalness 0.0
+      }
+      geometry Box {
+        size 0.2 2.5 12
+      }
+    }
+  ]
+  name "east_wall"
+  boundingObject Box {
+    size 0.2 2.5 12
+  }
+}
+
+# ── Internal dividing wall with door opening ──────────────────────────────────
+# Segment north of door  (z in [-6, -0.75], length 5.25)
+DEF DIVIDER_NORTH Solid {
+  translation 0 1.25 -3.375
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.88 0.86 0.80
+        roughness 1.0
+        metalness 0.0
+      }
+      geometry Box {
+        size 0.2 2.5 5.25
+      }
+    }
+  ]
+  name "divider_north"
+  boundingObject Box {
+    size 0.2 2.5 5.25
+  }
+}
+
+# Segment south of door  (z in [+0.75, +6], length 5.25)
+DEF DIVIDER_SOUTH Solid {
+  translation 0 1.25 3.375
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.88 0.86 0.80
+        roughness 1.0
+        metalness 0.0
+      }
+      geometry Box {
+        size 0.2 2.5 5.25
+      }
+    }
+  ]
+  name "divider_south"
+  boundingObject Box {
+    size 0.2 2.5 5.25
+  }
+}
+
+# Lintel over the doorway  (z in [-0.75, +0.75], top portion only)
+DEF DIVIDER_LINTEL Solid {
+  translation 0 2.25 0
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.88 0.86 0.80
+        roughness 1.0
+        metalness 0.0
+      }
+      geometry Box {
+        size 0.2 0.5 1.5
+      }
+    }
+  ]
+  name "divider_lintel"
+  boundingObject Box {
+    size 0.2 0.5 1.5
+  }
+}
+
+# ── Obstacles – Room A (left, X < 0) ─────────────────────────────────────────
+DEF BOX_A1 Solid {
+  translation -5 0.5 -3
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.72 0.55 0.32
+        roughness 0.9
+        metalness 0.0
+      }
+      geometry Box {
+        size 0.5 1.0 0.5
+      }
+    }
+  ]
+  name "box_A1"
+  boundingObject Box {
+    size 0.5 1.0 0.5
+  }
+}
+
+DEF BOX_A2 Solid {
+  translation -3 0.4 2
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.72 0.55 0.32
+        roughness 0.9
+        metalness 0.0
+      }
+      geometry Box {
+        size 0.6 0.8 0.4
+      }
+    }
+  ]
+  name "box_A2"
+  boundingObject Box {
+    size 0.6 0.8 0.4
+  }
+}
+
+DEF BOX_A3 Solid {
+  translation -5.5 0.3 1
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.72 0.55 0.32
+        roughness 0.9
+        metalness 0.0
+      }
+      geometry Box {
+        size 0.4 0.6 0.6
+      }
+    }
+  ]
+  name "box_A3"
+  boundingObject Box {
+    size 0.4 0.6 0.6
+  }
+}
+
+DEF TABLE_A1 Solid {
+  translation -5.5 0.37 -5
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.45 0.30 0.18
+        roughness 0.7
+        metalness 0.1
+      }
+      geometry Box {
+        size 1.8 0.74 0.9
+      }
+    }
+  ]
+  name "table_A1"
+  boundingObject Box {
+    size 1.8 0.74 0.9
+  }
+}
+
+DEF TABLE_A2 Solid {
+  translation -1.5 0.37 -5
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.45 0.30 0.18
+        roughness 0.7
+        metalness 0.1
+      }
+      geometry Box {
+        size 1.8 0.74 0.9
+      }
+    }
+  ]
+  name "table_A2"
+  boundingObject Box {
+    size 1.8 0.74 0.9
+  }
+}
+
+# ── Obstacles – Room B (right, X > 0) ────────────────────────────────────────
+DEF BOX_B1 Solid {
+  translation 4 0.5 -4
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.72 0.55 0.32
+        roughness 0.9
+        metalness 0.0
+      }
+      geometry Box {
+        size 0.5 1.0 0.5
+      }
+    }
+  ]
+  name "box_B1"
+  boundingObject Box {
+    size 0.5 1.0 0.5
+  }
+}
+
+DEF BOX_B2 Solid {
+  translation 2.5 0.6 1.5
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.72 0.55 0.32
+        roughness 0.9
+        metalness 0.0
+      }
+      geometry Box {
+        size 0.6 1.2 0.6
+      }
+    }
+  ]
+  name "box_B2"
+  boundingObject Box {
+    size 0.6 1.2 0.6
+  }
+}
+
+DEF BOX_B3 Solid {
+  translation 5.5 0.4 3
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.72 0.55 0.32
+        roughness 0.9
+        metalness 0.0
+      }
+      geometry Box {
+        size 0.4 0.8 0.4
+      }
+    }
+  ]
+  name "box_B3"
+  boundingObject Box {
+    size 0.4 0.8 0.4
+  }
+}
+
+DEF TABLE_B1 Solid {
+  translation 5.5 0.37 -5
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.45 0.30 0.18
+        roughness 0.7
+        metalness 0.1
+      }
+      geometry Box {
+        size 1.8 0.74 0.9
+      }
+    }
+  ]
+  name "table_B1"
+  boundingObject Box {
+    size 1.8 0.74 0.9
+  }
+}
+
+DEF TABLE_B2 Solid {
+  translation 5.5 0.37 4.5
+  rotation 0 1 0 1.5708
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.45 0.30 0.18
+        roughness 0.7
+        metalness 0.1
+      }
+      geometry Box {
+        size 1.8 0.74 0.9
+      }
+    }
+  ]
+  name "table_B2"
+  boundingObject Box {
+    size 1.8 0.74 0.9
+  }
+}
+
+# ── CMEXAIII Robot ────────────────────────────────────────────────────────────
+# Robot is spawned in Room A, facing north (-Z direction).
+# Translation Y = wheel_radius (0.05 m) so wheels sit on the floor.
+#
+# Webots frame mapping to ROS frame (handled by webots_ros2_driver):
+#   Webots -Z  <->  ROS +X  (forward)
+#   Webots -X  <->  ROS +Y  (left)
+#   Webots +Y  <->  ROS +Z  (up)
+#
+# Wheel positions (Webots frame, relative to robot origin):
+#   front_left  : X = -track/2 = -0.177,  Y = 0,  Z = -wheelbase/2 = -0.150
+#   front_right : X = +track/2 = +0.177,  Y = 0,  Z = -wheelbase/2 = -0.150
+#   rear_left   : X = -track/2 = -0.177,  Y = 0,  Z = +wheelbase/2 = +0.150
+#   rear_right  : X = +track/2 = +0.177,  Y = 0,  Z = +wheelbase/2 = +0.150
+#
+# All wheels: HingeJoint axis = (1, 0, 0); positive velocity -> forward (-Z) motion.
+# RotationalMotor names match URDF joint names consumed by mecanum_drive_controller.
+
+DEF CMEXAIII Robot {
+  translation -4 0.05 -2
+  rotation 0 1 0 0
+  name "cmexaiii"
+  model "CMEXAIII"
+  description "CME Research CMEXAIII mecanum drive robot"
+  controller "<extern>"
+  synchronization FALSE
+
+  children [
+
+    # ── Chassis body ──────────────────────────────────────────────────────────
+    DEF CHASSIS Solid {
+      translation 0 0.525 0
+      children [
+        Shape {
+          appearance PBRAppearance {
+            baseColor 0.22 0.22 0.28
+            roughness 0.6
+            metalness 0.35
+          }
+          geometry Box {
+            size 0.55 1.0 1.1
+          }
+        }
+      ]
+      name "chassis"
+    }
+
+    # ── Front-Left Wheel ──────────────────────────────────────────────────────
+    HingeJoint {
+      jointParameters HingeJointParameters {
+        axis 1 0 0
+        anchor -0.177 0 -0.150
+      }
+      device [
+        RotationalMotor {
+          name "front_left_wheel_joint"
+          maxVelocity 15
+          maxTorque 100
+        }
+        PositionSensor {
+          name "front_left_wheel_joint_sensor"
+        }
+      ]
+      endPoint DEF WHEEL_FL Solid {
+        translation -0.177 0 -0.150
+        rotation 0 0 1 1.5707963
+        name "front_left_wheel"
+        children [
+          Shape {
+            appearance PBRAppearance {
+              baseColor 0.08 0.08 0.08
+              roughness 0.95
+            }
+            geometry Cylinder {
+              radius 0.05
+              height 0.05
+            }
+          }
+        ]
+        boundingObject Cylinder {
+          radius 0.05
+          height 0.05
+        }
+        physics Physics {
+          density -1
+          mass 0.3
+        }
+      }
+    }
+
+    # ── Front-Right Wheel ─────────────────────────────────────────────────────
+    HingeJoint {
+      jointParameters HingeJointParameters {
+        axis 1 0 0
+        anchor 0.177 0 -0.150
+      }
+      device [
+        RotationalMotor {
+          name "front_right_wheel_joint"
+          maxVelocity 15
+          maxTorque 100
+        }
+        PositionSensor {
+          name "front_right_wheel_joint_sensor"
+        }
+      ]
+      endPoint DEF WHEEL_FR Solid {
+        translation 0.177 0 -0.150
+        rotation 0 0 1 1.5707963
+        name "front_right_wheel"
+        children [
+          Shape {
+            appearance PBRAppearance {
+              baseColor 0.08 0.08 0.08
+              roughness 0.95
+            }
+            geometry Cylinder {
+              radius 0.05
+              height 0.05
+            }
+          }
+        ]
+        boundingObject Cylinder {
+          radius 0.05
+          height 0.05
+        }
+        physics Physics {
+          density -1
+          mass 0.3
+        }
+      }
+    }
+
+    # ── Rear-Left Wheel ───────────────────────────────────────────────────────
+    HingeJoint {
+      jointParameters HingeJointParameters {
+        axis 1 0 0
+        anchor -0.177 0 0.150
+      }
+      device [
+        RotationalMotor {
+          name "rear_left_wheel_joint"
+          maxVelocity 15
+          maxTorque 100
+        }
+        PositionSensor {
+          name "rear_left_wheel_joint_sensor"
+        }
+      ]
+      endPoint DEF WHEEL_RL Solid {
+        translation -0.177 0 0.150
+        rotation 0 0 1 1.5707963
+        name "rear_left_wheel"
+        children [
+          Shape {
+            appearance PBRAppearance {
+              baseColor 0.08 0.08 0.08
+              roughness 0.95
+            }
+            geometry Cylinder {
+              radius 0.05
+              height 0.05
+            }
+          }
+        ]
+        boundingObject Cylinder {
+          radius 0.05
+          height 0.05
+        }
+        physics Physics {
+          density -1
+          mass 0.3
+        }
+      }
+    }
+
+    # ── Rear-Right Wheel ──────────────────────────────────────────────────────
+    HingeJoint {
+      jointParameters HingeJointParameters {
+        axis 1 0 0
+        anchor 0.177 0 0.150
+      }
+      device [
+        RotationalMotor {
+          name "rear_right_wheel_joint"
+          maxVelocity 15
+          maxTorque 100
+        }
+        PositionSensor {
+          name "rear_right_wheel_joint_sensor"
+        }
+      ]
+      endPoint DEF WHEEL_RR Solid {
+        translation 0.177 0 0.150
+        rotation 0 0 1 1.5707963
+        name "rear_right_wheel"
+        children [
+          Shape {
+            appearance PBRAppearance {
+              baseColor 0.08 0.08 0.08
+              roughness 0.95
+            }
+            geometry Cylinder {
+              radius 0.05
+              height 0.05
+            }
+          }
+        ]
+        boundingObject Cylinder {
+          radius 0.05
+          height 0.05
+        }
+        physics Physics {
+          density -1
+          mass 0.3
+        }
+      }
+    }
+
+    # ── Front-Left LiDAR ──────────────────────────────────────────────────────
+    # URDF position (ROS): (0.460, 0.257, 0.18) -> Webots (-0.257, 0.18, -0.460)
+    # Topic: /scan_front_left  Frame: base_laser_front_left
+    Lidar {
+      translation -0.257 0.18 -0.460
+      rotation 0 1 0 -0.785
+      name "scan_front_left"
+      horizontalResolution 720
+      fieldOfView 6.2832
+      numberOfLayers 1
+      near 0.05
+      minRange 0.1
+      maxRange 8.0
+      noise 0.01
+    }
+
+    # ── Rear-Right LiDAR ──────────────────────────────────────────────────────
+    # URDF position (ROS): (-0.460, -0.257, 0.18) -> Webots (0.257, 0.18, 0.460)
+    # Topic: /scan_rear_right  Frame: base_laser_rear_right
+    Lidar {
+      translation 0.257 0.18 0.460
+      rotation 0 1 0 2.356
+      name "scan_rear_right"
+      horizontalResolution 720
+      fieldOfView 6.2832
+      numberOfLayers 1
+      near 0.05
+      minRange 0.1
+      maxRange 8.0
+      noise 0.01
+    }
+
+  ]
+
+  # Chassis bounding object (covers body; wheels have their own)
+  boundingObject Pose {
+    translation 0 0.525 0
+    children [
+      Box {
+        size 0.55 1.0 1.1
+      }
+    ]
+  }
+
+  physics Physics {
+    density -1
+    mass 17.7
+    centerOfMass [ 0 0.5 0 ]
+  }
+}
