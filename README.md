@@ -1,21 +1,19 @@
 # CME Research Simulation Package
 
 Simulation environments for CME Research autonomous mobile robots.
-Currently supports **Webots** (primary, ROS 2 Jazzy) and Stage (legacy, ROS 1).
+Uses **Webots** with ROS 2 Jazzy.
 
 ## Contents
 
 | Directory | Description |
 |---|---|
 | `worlds/cmexaiii/webots/` | Webots world file for CMEXAIII |
-| `worlds/cmexaiii/` | Stage world for CMEXAIII (legacy) |
-| `worlds/cmexa/` | Stage worlds for CMEXA (legacy) |
 | `worlds/cmexamini/` | Early Webots prototype files |
 | `config/cmexaiii/` | ros2\_control controller configuration |
 | `resource/` | Webots driver URDF (hardware plugin config) |
 | `launch/` | Launch files |
 | `maps/` | Pre-built occupancy grid maps (house, laboriii) |
-| `scripts/` | Utility scripts (Stage odometry bridge) |
+| `scripts/` | Utility scripts (`joint_states_to_wheel_feedback.py`) |
 
 ---
 
@@ -437,14 +435,6 @@ docker compose -f src/cmeresearch_simulation/docker/docker-compose.yml \
 | `NAV_STARTUP_DELAY` | `10.0` | Extra seconds nav\_stack waits for Webots |
 | `ROS_DOMAIN_ID` | `0` | ROS 2 domain (must match on host if connecting) |
 | `RMW_IMPLEMENTATION` | `rmw_fastrtps_cpp` | DDS middleware |
-
----
-
-## Stage Simulation (legacy, ROS 1)
-
-The Stage worlds under `worlds/cmexa/`, `worlds/cmexaiii/`, and `worlds/ash/`
-are for ROS 1 (Melodic/Noetic).  Use `scripts/correct_odometry_msg.py` to fix
-the `child_frame_id` on Stage odometry messages.
 
 ---
 
