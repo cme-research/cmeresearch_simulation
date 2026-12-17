@@ -92,6 +92,8 @@ COPY src/cmeresearch_simulation src/cmeresearch_simulation
 # each invocation. See:
 # http://docs.ros.org/en/independent/api/rosdep/html/pip_and_pep_668.html
 ENV PIP_BREAK_SYSTEM_PACKAGES=1
+# cmeresearch_bringup declares the robot hardware packages too; the sim does
+# not build those (see simulation.repos), so their keys are skipped.
 RUN source /opt/ros/jazzy/setup.bash \
  && apt-get update \
  && rosdep update \
@@ -100,7 +102,7 @@ RUN source /opt/ros/jazzy/setup.bash \
       --ignore-src \
       --rosdistro jazzy \
       -y \
-      --skip-keys "webots_ros2_driver webots_ros2_control pytest" \
+      --skip-keys "webots_ros2_driver webots_ros2_control pytest cmeresearch_environments cmeresearch_stepper_driver joy2twist ldlidar_stl_ros2" \
  && rm -rf /var/lib/apt/lists/*
 
 # ── Build ──────────────────────────────────────────────────────────────────────
