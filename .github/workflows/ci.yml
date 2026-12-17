@@ -16,7 +16,8 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────
   # Job 1 — colcon build + ament lint, fast static gate. Catches Python /
   # launch / package.xml drift via ros-tooling/action-ros-ci, same shape as
-  # the other cme-research ROS packages.
+  # the other cme-research ROS packages. Runs the tests and the ament
+  # linters (ament_lint_common).
   # ─────────────────────────────────────────────────────────────────────────
   build-and-lint:
     name: Build and lint
@@ -32,6 +33,17 @@ jobs:
           rosdep-check: false
           package-name: cmeresearch_simulation
           vcs-repo-file-url: https://raw.githubusercontent.com/cme-research/cmeresearch_simulation/${{ github.head_ref || github.ref_name }}/docker/simulation.repos
+
+  license-headers:
+    # ament_copyright does not know GPL-3.0-only, so every own source file
+    # carries an SPDX identifier instead; this job checks it.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: SPDX-License-Identifier in every source file
+        run: |
+          missing=$(git ls-files '*.py' '*.cpp' '*.hpp' '*.h' '*.c' | xargs -r grep -L 'SPDX-License-Identifier' || true)
+          if [ -n "$missing" ]; then echo "No SPDX-License-Identifier in:"; echo "$missing"; exit 1; fi
 
   # ─────────────────────────────────────────────────────────────────────────
   # Job 2 — Docker image build (no push). Validates that the Webots + Nav2

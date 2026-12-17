@@ -34,7 +34,8 @@ mqtt_bridge_node:
       # --- Motor feedback (per wheel) ---
       # Synthesised from /joint_states by joint_states_to_wheel_feedback.py
       # since Webots has no Tinkerforge bricklets. JSON layout matches the
-      # real TinkerStepperFeedback msg (current_velocity in rad/s + fillers).
+      # real TinkerStepperFeedback msg (wheel_velocity in rad/s, current_velocity
+      # and current_position in motor microsteps, fillers).
       bridge7: ["mqtt_bridge.bridge:RosToMqttBridge","cmeresearch_msgs.msg:TinkerStepperFeedback","/cmexaiii/front_left/feedback","~/base/front_left/feedback"]
       bridge8: ["mqtt_bridge.bridge:RosToMqttBridge","cmeresearch_msgs.msg:TinkerStepperFeedback","/cmexaiii/front_right/feedback","~/base/front_right/feedback"]
       bridge9: ["mqtt_bridge.bridge:RosToMqttBridge","cmeresearch_msgs.msg:TinkerStepperFeedback","/cmexaiii/rear_left/feedback","~/base/rear_left/feedback"]
