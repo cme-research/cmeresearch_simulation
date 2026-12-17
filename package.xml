@@ -9,7 +9,7 @@
     mecanum robot.
   </description>
   <maintainer email="info@cme-robotics.com">cmerobotics</maintainer>
-  <license>GPLv3</license>
+  <license>GPL-3.0-only</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 
