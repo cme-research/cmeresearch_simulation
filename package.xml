@@ -5,8 +5,8 @@
   <version>0.2.0</version>
   <description>
     Simulation environments for CME Research AMRs.
-    Provides Stage worlds (legacy) and Webots worlds with full ROS 2 integration
-    for the CMEXAIII mecanum robot.
+    Provides Webots worlds with full ROS 2 integration for the CMEXAIII
+    mecanum robot.
   </description>
   <maintainer email="info@cme-robotics.com">cmerobotics</maintainer>
   <license>GPLv3</license>
@@ -23,6 +23,8 @@
   <exec_depend>joint_state_broadcaster</exec_depend>
   <exec_depend>mecanum_drive_controller</exec_depend>
   <exec_depend>controller_manager</exec_depend>
+  <exec_depend>rclcpp_components</exec_depend>
+  <exec_depend>rviz2</exec_depend>
 
   <!-- Full simulation stack -->
   <exec_depend>dual_laser_merger</exec_depend>
