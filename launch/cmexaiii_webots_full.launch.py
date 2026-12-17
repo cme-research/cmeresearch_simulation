@@ -1,3 +1,6 @@
+# Copyright 2026 CME Research
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 Full CMEXAIII simulation launch.
 
@@ -17,7 +20,6 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,
-    GroupAction,
     IncludeLaunchDescription,
     TimerAction,
 )
@@ -28,7 +30,7 @@ from launch_ros.descriptions import ComposableNode
 
 
 def generate_launch_description():
-    sim_share  = get_package_share_directory('cmeresearch_simulation')
+    sim_share = get_package_share_directory('cmeresearch_simulation')
     bringup_share = get_package_share_directory('cmeresearch_bringup')
     slam_share = get_package_share_directory('slam_toolbox')
     nav2_share = get_package_share_directory('nav2_bringup')
@@ -43,7 +45,7 @@ def generate_launch_description():
         description='Launch RViz2'
     )
 
-    gui  = LaunchConfiguration('gui')
+    gui = LaunchConfiguration('gui')
     rviz = LaunchConfiguration('rviz')
 
     # ── 1. Webots core simulation ─────────────────────────────────────────────

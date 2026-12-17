@@ -1,3 +1,6 @@
+# Copyright 2026 CME Research
+# SPDX-License-Identifier: GPL-3.0-only
+
 """
 CMEXAIII navigation stack – runs without Webots.
 
@@ -25,10 +28,10 @@ from launch_ros.descriptions import ComposableNode
 
 
 def generate_launch_description():
-    sim_share    = get_package_share_directory('cmeresearch_simulation')
+    sim_share = get_package_share_directory('cmeresearch_simulation')
     bringup_share = get_package_share_directory('cmeresearch_bringup')
-    slam_share   = get_package_share_directory('slam_toolbox')
-    nav2_share   = get_package_share_directory('nav2_bringup')
+    slam_share = get_package_share_directory('slam_toolbox')
+    nav2_share = get_package_share_directory('nav2_bringup')
 
     # ── Arguments ─────────────────────────────────────────────────────────────
     delay_arg = DeclareLaunchArgument(

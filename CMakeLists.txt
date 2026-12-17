@@ -5,14 +5,9 @@ find_package(ament_cmake REQUIRED)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
+  # ament_copyright knows only GPL-3.0-or-later headers; our files carry
+  # SPDX-License-Identifier: GPL-3.0-only, checked by the CI workflow.
   set(ament_cmake_copyright_FOUND TRUE)
-  set(ament_cmake_cpplint_FOUND TRUE)
-  # TODO(cme): clean up pre-existing lint debt in the launch/ files, then
-  # re-enable these. Skipped for
-  # now so the CI gate isn't blocked by historical drift unrelated to the
-  # simulation runtime check.
-  set(ament_cmake_flake8_FOUND TRUE)
-  set(ament_cmake_pep257_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
 endif()
 

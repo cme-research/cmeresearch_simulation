@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Headless smoke test for the CMEXAIII Webots simulation.
+# Copyright 2026 CME Research
+# SPDX-License-Identifier: GPL-3.0-only
+
+"""
+Headless smoke test for the CMEXAIII Webots simulation.
 
 Run inside the simulation Docker container after launching the base sim
 (``cmexaiii_webots.launch.py gui:=false``). The test:
@@ -16,9 +20,9 @@ Exit code 0 = pass, 1 = fail. Used by the headless-smoke-test CI job.
 import sys
 import time
 
-import rclpy
 from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
+import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
 
@@ -30,6 +34,7 @@ LINEAR_X = 0.3
 
 
 class SmokeTest(Node):
+
     def __init__(self):
         super().__init__('headless_smoke_test')
         self.joint_states = 0
