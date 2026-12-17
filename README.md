@@ -440,7 +440,7 @@ docker compose -f src/cmeresearch_simulation/docker/docker-compose.yml \
 
 ## License
 
-GPLv3 — see [LICENSE](LICENSE)
+GPL-3.0-only — see [LICENSE](LICENSE)
 
 ## Contact
 
