@@ -1,7 +1,10 @@
+# Copyright 2026 CME Research
+# SPDX-License-Identifier: GPL-3.0-only
+
 import os
 
-import launch
 from ament_index_python.packages import get_package_share_directory
+import launch
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, TimerAction
 from launch.conditions import IfCondition
@@ -76,7 +79,7 @@ def generate_launch_description():
     # robot_description points to the webots driver URDF (ros2_control hardware
     # plugin + sensor config), passed as a file path per webots_ros2 convention.
     webots_urdf_path = os.path.join(sim_share, 'resource', 'cmexaiii_webots.urdf')
-    controllers_yaml  = os.path.join(
+    controllers_yaml = os.path.join(
         sim_share, 'config', 'cmexaiii', 'base_mecanum_controllers.yaml'
     )
 
