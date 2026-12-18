@@ -46,7 +46,7 @@ ros2 launch cmeresearch_simulation nav.launch.py robot:=cmexamini mode:=localiza
 | `mode` | `realtime` | Webots run mode |
 | `port` | `1234` | Webots port, to run two simulations side by side (also use another `ROS_DOMAIN_ID`) |
 | `mqtt` | `true` | start mqtt_bridge with bringup's `mqtt_bridge_params.yaml` (needs a broker on localhost:1883) |
-| `wheel_separation` | empty | test only: override `wheel_separation` of the bringup drive controller (see below) |
+| `wheel_separation` | empty | calibration tests only: override `wheel_separation` of the bringup drive controller (see below) |
 
 **What comes from where**
 
@@ -111,40 +111,35 @@ new folder under `$TMPDIR` (or `OUT=...`). Environment: `ROS_DOMAIN_ID`
 
 Webots needs its IPC folder in `/tmp`: do not point `TMPDIR` elsewhere for the run.
 
-**Results** (Webots R2025a, ROS 2 Jazzy, bringup/description `jazzy_dev` of 2026-12-17):
+**Results** (Webots R2025a, ROS 2 Jazzy, bringup with
+`wheel_separation: 0.150` from cmeresearch_bringup#54, 2026-12-18):
 
-| Step | bringup as it is | `WHEEL_SEPARATION=0.150` (URDF track) |
-|---|---|---|
-| pose error after mapping (loop of about 14 m) | 5.52 m, yaw 158 deg: FAIL | 0.041 m, yaw 3.3 deg |
-| map save (`"navigate": true`) | ok | ok |
-| pose error after restarting in localization | 5.49 m: FAIL | 0.008 m, yaw 0.1 deg |
-| goal (3.3, 0.9): status / pose error | 6 (aborted) / 5.28 m | 4 / 0.030 m (robot 0.017 m from the goal) |
-| goal (5.0, -0.8): status / pose error | 6 / 5.41 m | 4 / 0.056 m (0.052 m from the goal) |
-| goal (-1.0, 1.0): status / pose error | 6 / 5.62 m | 4 / 0.050 m (0.041 m from the goal) |
-| run time | 236 s | 228 s |
+| Step | Result |
+|---|---|
+| pose error after mapping (loop of about 14 m) | 0.009 m, yaw 3.0 deg |
+| map save (`"navigate": true`) | ok |
+| pose error after restarting in localization | 0.010 m, yaw 0.2 deg |
+| goal (3.3, 0.9): status / pose error | 4 / 0.031 m (robot 0.051 m from the goal) |
+| goal (5.0, -0.8): status / pose error | 4 / 0.035 m (0.042 m from the goal) |
+| goal (-1.0, 1.0): status / pose error | 4 / 0.049 m (0.003 m from the goal) |
+| run time | 231 s |
 
-The run with `WHEEL_SEPARATION=0.150` passed three times in a row with
-errors within 1 cm of these. After the last goal the heading is off by about
-14 degrees: Nav2 turns the robot on the spot at the goal, and slam_toolbox only
-corrects the heading once the robot moves again (see below).
+After the last goal the heading is off by about 13 degrees: Nav2 turns the
+robot on the spot at the goal, and slam_toolbox only corrects the heading once
+the robot moves again.
 
-**Why the bringup configuration fails in the simulation.**
-`config/cmexamini/cmexamini_base_diff_controllers.yaml` has
-`wheel_separation: 0.105`, but the URDF track is 0.150 m
-(`urdf/cmexamini/robot_properties.urdf.xacro`). With `open_loop: true` the
-odometry integrates the commanded twist, and the controller turns the wheels
-for a 0.105 m axle: the robot turns about 1.5 times less than the odometry
-says. slam_toolbox only adds a scan after the robot has moved about 0.3 m, so
-a turn on the spot is never corrected while it happens; after a 90 degree
-turn the heading is off by 30 degrees or more, outside the scan matcher's
-search window, and the map breaks. With `WHEEL_SEPARATION=0.150` (the URDF
-track) the same run passes. Which value is right for the real robot has to be
-measured on it (turn on the spot by a known angle and compare with
+With the earlier bringup value `wheel_separation: 0.105` (the URDF track is
+0.150 m) the run failed: 5.5 m pose error after mapping, every goal aborted.
+With `open_loop: true` the odometry integrates the commanded twist, the robot
+turned about 1.5 times less than the odometry said, and slam_toolbox (which
+only adds a scan every ~0.3 m) lost the heading on turns on the spot. The
+`wheel_separation` launch argument / `WHEEL_SEPARATION` stays for calibration
+tests: whether 0.150 m is right for the real robot has to be measured on it
+(turn on the spot by a known angle and compare with
 `/cmexa_base_diff_controller/odom`).
 
-**CI**: not a CI job. A run takes 4 to 5 minutes plus the Webots image, needs
-real-time simulation and fails with the bringup configuration as it is (see
-above); run it locally before changing bringup launch files or configs.
+**CI**: not a CI job. A run takes 4 to 5 minutes plus the Webots image and needs
+real-time simulation; run it locally before changing bringup launch files or configs.
 
 ---
 
