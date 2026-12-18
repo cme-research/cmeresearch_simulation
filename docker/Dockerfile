@@ -102,7 +102,7 @@ RUN source /opt/ros/jazzy/setup.bash \
       --ignore-src \
       --rosdistro jazzy \
       -y \
-      --skip-keys "webots_ros2_driver webots_ros2_control pytest cmeresearch_environments cmeresearch_stepper_driver joy2twist ldlidar_stl_ros2" \
+      --skip-keys "webots_ros2_driver webots_ros2_control pytest cmeresearch_environments cmeresearch_stepper_driver cmexa_base joy2twist ldlidar_stl_ros2" \
  && rm -rf /var/lib/apt/lists/*
 
 # ── Build ──────────────────────────────────────────────────────────────────────
