@@ -1,0 +1,32 @@
+<!--
+  Webots part of the CMEXA Mini robot description, added by
+  launch/webots.launch.py to the URDF from cmeresearch_description
+  (urdf/cmexamini/robot.urdf.xacro), whose ros2_control hardware it replaces
+  with webots_ros2_control::Ros2ControlSystem.
+-->
+<webots>
+  <!-- ros2_control in Webots: motors and position sensors named like the joints -->
+  <plugin type="webots_ros2_control::Ros2Control" />
+
+  <!-- Ground truth on /truth (geometry_msgs/PoseStamped, frame map = start pose) -->
+  <plugin type="cmeresearch_simulation.truth_publisher.TruthPublisher">
+    <topic>/truth</topic>
+    <frameId>map</frameId>
+    <rate>20</rate>
+  </plugin>
+
+  <!-- LD19 LiDAR on /scan, frame base_laser, like ldlidar_stl_ros2 in bringup
+       cmexamini_hardware.launch.py. Published by our plugin, counter-clockwise;
+       the driver's own Lidar publisher is switched off (see the plugin). -->
+  <plugin type="cmeresearch_simulation.laser_scan_publisher.LaserScanPublisher">
+    <device>base_laser</device>
+    <topic>/scan</topic>
+    <frameId>base_laser</frameId>
+    <rate>10</rate>
+  </plugin>
+  <device reference="base_laser" type="Lidar">
+    <ros>
+      <enabled>false</enabled>
+    </ros>
+  </device>
+</webots>

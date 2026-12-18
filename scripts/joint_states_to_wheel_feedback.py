@@ -4,7 +4,7 @@
 """
 Bridge /joint_states into the per-wheel TinkerStepperFeedback topics.
 
-On the real robot /cmexaiii/<wheel>/feedback is published by the
+On the real robot <topic_prefix>/<wheel>/feedback is published by the
 cmeresearch_stepper_driver nodes reading TinkerForge bricklets; the sim has
 no bricklets, so this node synthesises the same messages from the
 joint_state_broadcaster output in Webots:
@@ -15,10 +15,15 @@ joint_state_broadcaster output in Webots:
   current_position  joint position in motor microsteps
   input_voltage     held at the nominal 24 V the bricklets report
 
-remaining_steps and current_consumption are zero. The drive constants
-(steps_per_revolution, step_resolution, gear_ratio) are ROS parameters whose
-defaults match the CMEXA III drive (cmeresearch_description
-urdf/cmexaiii/robot_properties.urdf.xacro).
+remaining_steps and current_consumption are zero. Parameters:
+
+  wheels             wheels with a driver (joint <wheel>_wheel_joint); default
+                     all four of the CMEXA III, the CMEXA Mini has two
+  topic_prefix       default /cmexaiii (cmexaiii_nav_stack.launch.py);
+                     the robots use /cmexa_base (bringup, cmexa_base)
+  steps_per_revolution, step_resolution, gear_ratio
+                     drive constants; defaults match the CMEXA III drive
+                     (cmeresearch_description urdf/cmexaiii/robot_properties.urdf.xacro)
 """
 import math
 
@@ -29,12 +34,8 @@ from rclpy.node import Node
 from sensor_msgs.msg import JointState
 
 
-WHEELS = (
-    ('front_left', 'front_left_wheel_joint'),
-    ('front_right', 'front_right_wheel_joint'),
-    ('rear_left', 'rear_left_wheel_joint'),
-    ('rear_right', 'rear_right_wheel_joint'),
-)
+DEFAULT_WHEELS = ['front_left', 'front_right', 'rear_left', 'rear_right']
+DEFAULT_TOPIC_PREFIX = '/cmexaiii'
 NOMINAL_INPUT_VOLTAGE_MV = 24000
 
 # CMEXA III drive (robot_properties.urdf.xacro): full steps per motor
@@ -61,15 +62,17 @@ class WheelFeedbackBridge(Node):
         resolution = self.declare_parameter(
             'step_resolution', DEFAULT_STEP_RESOLUTION).value
         gear_ratio = self.declare_parameter('gear_ratio', DEFAULT_GEAR_RATIO).value
+        wheels = self.declare_parameter('wheels', DEFAULT_WHEELS).value
+        prefix = self.declare_parameter('topic_prefix', DEFAULT_TOPIC_PREFIX).value
         self._microsteps_per_rad = microsteps_per_radian(steps, resolution, gear_ratio)
 
         self._pubs = {
             wheel: self.create_publisher(
-                TinkerStepperFeedback, f'/cmexaiii/{wheel}/feedback', 10
+                TinkerStepperFeedback, f'{prefix}/{wheel}/feedback', 10
             )
-            for wheel, _ in WHEELS
+            for wheel in wheels
         }
-        self._joint_to_wheel = {joint: wheel for wheel, joint in WHEELS}
+        self._joint_to_wheel = {f'{wheel}_wheel_joint': wheel for wheel in wheels}
         self.create_subscription(JointState, '/joint_states', self._on_joint_state, 50)
 
     def _on_joint_state(self, msg: JointState) -> None:

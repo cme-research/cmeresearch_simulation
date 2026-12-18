@@ -1,10 +1,474 @@
-#VRML_SIM R2022a utf8
-WorldInfo { }
-Viewpoint { }
-TexturedBackground { }
-TexturedBackgroundLight { }
+#VRML_SIM R2025a utf8
 
-# use your proto (angepasster Pfad ggf.)
-EXTERNPROTO "cmexamini.proto" DiffBot
+# CMEXA Mini in an 8 x 6 m indoor room, for SLAM and Nav2 tests.
+# Self-contained: only built-in nodes, no EXTERNPROTO downloads.
+#
+# Coordinate system ENU, like ROS: x forward, y left, z up. The robot starts
+# at the origin facing +x; that is where every map recorded here starts.
+# The room is the one of cmexa_install tools/sim/fake_robot.py:
+#   walls x in [-2, 6], y in [-2, 4], boxes and two wall stubs inside.
+#
+# Robot geometry follows cmeresearch_description urdf/cmexamini/:
+#   wheel radius 0.035, width 0.015, wheelbase 0.130, track 0.150,
+#   wheel axes 0.0175 above base_link (so base_link is 0.0175 above ground),
+#   LD19 LiDAR "base_laser" at (0.05, 0, 0.12) from base_link.
+# Motors only on front_right and rear_left, like the real robot (two stepper
+# drivers). front_left and rear_right have a motor with maxTorque 0: ros2_control
+# needs a velocity command for all four wheels (as with cmexa_base), but these
+# roll freely. All wheels slide sideways easily (see contactProperties).
+# Motor names are the URDF joint names: webots_ros2_control finds
+# them by joint name, and the position sensor next to each motor.
 
-DEF A DiffBot { translation 0 0 0 name "cmexamini" }
+WorldInfo {
+  info [
+    "CMEXA Mini (diff drive) test room for cmeresearch_simulation"
+  ]
+  title "CMEXA Mini room"
+  # 20 ms: the LiDAR (10 Hz) and controller_manager (update_rate 10 in
+  # bringup, so odom TF at 10 Hz) then run on the same 100 ms ticks. With 16 ms
+  # they drift apart (96 vs 112 ms) and slam_toolbox drops most scans while
+  # waiting for odom TF ("Message Filter dropping message ... queue is full").
+  basicTimeStep 20
+  contactProperties [
+    # Wheels grip in the rolling direction and slide sideways, so the robot
+    # turns like a diff drive with the URDF track (on the spot it reaches 0.92
+    # of the rate commanded with wheel_separation = track). With grip in all directions the four
+    # parallel wheels cannot turn on the spot at all. Asymmetric friction
+    # [wheel along its axis, wheel in rolling direction, floor]; Webots
+    # combines the wheel's and the floor's value per direction.
+    ContactProperties {
+      material1 "wheel"
+      coulombFriction [
+        0.02, 1, 0.02
+      ]
+      bounce 0
+    }
+  ]
+}
+Viewpoint {
+  orientation -0.45 0.45 0.77 1.82
+  position 2.0 -5.5 7.5
+}
+Background {
+  skyColor [
+    0.7 0.75 0.8
+  ]
+}
+DirectionalLight {
+  ambientIntensity 0.6
+  direction -0.3 0.4 -1
+  intensity 0.8
+}
+Solid {
+  translation 2 1 -0.01
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.75 0.72 0.65
+        roughness 0.9
+        metalness 0
+      }
+      geometry DEF FLOOR_BOX Box {
+        size 8.400 6.400 0.020
+      }
+    }
+  ]
+  name "floor"
+  boundingObject USE FLOOR_BOX
+}
+Solid {
+  translation 2.000 -2.050 0.250
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.85 0.85 0.85
+        roughness 0.9
+        metalness 0
+      }
+      geometry DEF WALL_SOUTH_BOX Box {
+        size 8.200 0.100 0.500
+      }
+    }
+  ]
+  name "wall_south"
+  boundingObject USE WALL_SOUTH_BOX
+}
+Solid {
+  translation 2.000 4.050 0.250
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.85 0.85 0.85
+        roughness 0.9
+        metalness 0
+      }
+      geometry DEF WALL_NORTH_BOX Box {
+        size 8.200 0.100 0.500
+      }
+    }
+  ]
+  name "wall_north"
+  boundingObject USE WALL_NORTH_BOX
+}
+Solid {
+  translation -2.050 1.000 0.250
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.85 0.85 0.85
+        roughness 0.9
+        metalness 0
+      }
+      geometry DEF WALL_WEST_BOX Box {
+        size 0.100 6.000 0.500
+      }
+    }
+  ]
+  name "wall_west"
+  boundingObject USE WALL_WEST_BOX
+}
+Solid {
+  translation 6.050 1.000 0.250
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.85 0.85 0.85
+        roughness 0.9
+        metalness 0
+      }
+      geometry DEF WALL_EAST_BOX Box {
+        size 0.100 6.000 0.500
+      }
+    }
+  ]
+  name "wall_east"
+  boundingObject USE WALL_EAST_BOX
+}
+Solid {
+  translation 2.400 2.050 0.200
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.55 0.4 0.25
+        roughness 0.9
+        metalness 0
+      }
+      geometry DEF BOX_1_BOX Box {
+        size 0.800 1.100 0.400
+      }
+    }
+  ]
+  name "box_1"
+  boundingObject USE BOX_1_BOX
+}
+Solid {
+  translation 4.100 -0.800 0.200
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.55 0.4 0.25
+        roughness 0.9
+        metalness 0
+      }
+      geometry DEF BOX_2_BOX Box {
+        size 0.600 0.800 0.400
+      }
+    }
+  ]
+  name "box_2"
+  boundingObject USE BOX_2_BOX
+}
+Solid {
+  translation -1.000 3.000 0.200
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.55 0.4 0.25
+        roughness 0.9
+        metalness 0
+      }
+      geometry DEF BOX_3_BOX Box {
+        size 0.800 0.800 0.400
+      }
+    }
+  ]
+  name "box_3"
+  boundingObject USE BOX_3_BOX
+}
+Solid {
+  translation 0.900 3.450 0.250
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.85 0.85 0.85
+        roughness 0.9
+        metalness 0
+      }
+      geometry DEF STUB_NORTH_BOX Box {
+        size 0.100 1.100 0.500
+      }
+    }
+  ]
+  name "stub_north"
+  boundingObject USE STUB_NORTH_BOX
+}
+Solid {
+  translation 5.450 1.000 0.250
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.85 0.85 0.85
+        roughness 0.9
+        metalness 0
+      }
+      geometry DEF STUB_EAST_BOX Box {
+        size 1.100 0.100 0.500
+      }
+    }
+  ]
+  name "stub_east"
+  boundingObject USE STUB_EAST_BOX
+}
+DEF CMEXAMINI Robot {
+  translation 0 0 0.0175
+  name "cmexamini"
+  model "CMEXA Mini"
+  controller "<extern>"
+  supervisor TRUE
+  children [
+    # Chassis: 0.20 x 0.12 x 0.08 m, between the wheels
+    Pose {
+      translation 0 0 0.045
+      children [
+        DEF CHASSIS_BOX Shape {
+          appearance PBRAppearance {
+            baseColor 0.2 0.2 0.25
+            roughness 0.6
+            metalness 0.3
+          }
+          geometry Box {
+            size 0.2 0.12 0.08
+          }
+        }
+      ]
+    }
+    # front_left wheel (no motor on the robot: maxTorque 0, rolls freely)
+    HingeJoint {
+      jointParameters HingeJointParameters {
+        axis 0 1 0
+        anchor 0.065 0.075 0.0175
+      }
+      device [
+        RotationalMotor {
+          name "front_left_wheel_joint"
+          maxVelocity 12
+          maxTorque 0
+        }
+        PositionSensor {
+          name "front_left_wheel_joint_sensor"
+        }
+      ]
+      endPoint Solid {
+        translation 0.065 0.075 0.0175
+        rotation 1 0 0 1.5707963
+        children [
+          DEF WHEEL_SHAPE Shape {
+            appearance PBRAppearance {
+              baseColor 0.05 0.05 0.05
+              roughness 1
+              metalness 0
+            }
+            geometry Cylinder {
+              height 0.015
+              radius 0.035
+            }
+          }
+        ]
+        name "front_left_wheel"
+        contactMaterial "wheel"
+        boundingObject Cylinder {
+          height 0.015
+          radius 0.035
+        }
+        physics Physics {
+          density -1
+          mass 0.05
+        }
+      }
+    }
+    # front_right wheel (driven)
+    HingeJoint {
+      jointParameters HingeJointParameters {
+        axis 0 1 0
+        anchor 0.065 -0.075 0.0175
+      }
+      device [
+        RotationalMotor {
+          name "front_right_wheel_joint"
+          maxVelocity 12
+          maxTorque 2
+        }
+        PositionSensor {
+          name "front_right_wheel_joint_sensor"
+        }
+      ]
+      endPoint Solid {
+        translation 0.065 -0.075 0.0175
+        rotation 1 0 0 1.5707963
+        children [
+          DEF WHEEL_SHAPE Shape {
+            appearance PBRAppearance {
+              baseColor 0.05 0.05 0.05
+              roughness 1
+              metalness 0
+            }
+            geometry Cylinder {
+              height 0.015
+              radius 0.035
+            }
+          }
+        ]
+        name "front_right_wheel"
+        contactMaterial "wheel"
+        boundingObject Cylinder {
+          height 0.015
+          radius 0.035
+        }
+        physics Physics {
+          density -1
+          mass 0.05
+        }
+      }
+    }
+    # rear_left wheel (driven)
+    HingeJoint {
+      jointParameters HingeJointParameters {
+        axis 0 1 0
+        anchor -0.065 0.075 0.0175
+      }
+      device [
+        RotationalMotor {
+          name "rear_left_wheel_joint"
+          maxVelocity 12
+          maxTorque 2
+        }
+        PositionSensor {
+          name "rear_left_wheel_joint_sensor"
+        }
+      ]
+      endPoint Solid {
+        translation -0.065 0.075 0.0175
+        rotation 1 0 0 1.5707963
+        children [
+          DEF WHEEL_SHAPE Shape {
+            appearance PBRAppearance {
+              baseColor 0.05 0.05 0.05
+              roughness 1
+              metalness 0
+            }
+            geometry Cylinder {
+              height 0.015
+              radius 0.035
+            }
+          }
+        ]
+        name "rear_left_wheel"
+        contactMaterial "wheel"
+        boundingObject Cylinder {
+          height 0.015
+          radius 0.035
+        }
+        physics Physics {
+          density -1
+          mass 0.05
+        }
+      }
+    }
+    # rear_right wheel (no motor on the robot: maxTorque 0, rolls freely)
+    HingeJoint {
+      jointParameters HingeJointParameters {
+        axis 0 1 0
+        anchor -0.065 -0.075 0.0175
+      }
+      device [
+        RotationalMotor {
+          name "rear_right_wheel_joint"
+          maxVelocity 12
+          maxTorque 0
+        }
+        PositionSensor {
+          name "rear_right_wheel_joint_sensor"
+        }
+      ]
+      endPoint Solid {
+        translation -0.065 -0.075 0.0175
+        rotation 1 0 0 1.5707963
+        children [
+          DEF WHEEL_SHAPE Shape {
+            appearance PBRAppearance {
+              baseColor 0.05 0.05 0.05
+              roughness 1
+              metalness 0
+            }
+            geometry Cylinder {
+              height 0.015
+              radius 0.035
+            }
+          }
+        ]
+        name "rear_right_wheel"
+        contactMaterial "wheel"
+        boundingObject Cylinder {
+          height 0.015
+          radius 0.035
+        }
+        physics Physics {
+          density -1
+          mass 0.05
+        }
+      }
+    }
+    # LD19: 360 degrees, 10 Hz, 0.02-12 m, about 1 cm noise (noise is a
+    # fraction of maxRange). Topic /scan, frame base_laser (webots URDF block).
+    Lidar {
+      translation 0.05 0 0.12
+      children [
+        Shape {
+          appearance PBRAppearance {
+            baseColor 0.9 0.5 0.1
+            roughness 0.5
+            metalness 0
+          }
+          geometry Cylinder {
+            height 0.04
+            radius 0.02
+          }
+        }
+      ]
+      name "base_laser"
+      horizontalResolution 360
+      fieldOfView 6.283185
+      numberOfLayers 1
+      near 0.02
+      minRange 0.03
+      maxRange 12
+      noise 0.0008
+      projection "cylindrical"
+    }
+  ]
+  boundingObject Pose {
+    translation 0 0 0.045
+    children [
+      Box {
+        size 0.2 0.12 0.08
+      }
+    ]
+  }
+  physics Physics {
+    density -1
+    mass 1.5
+    centerOfMass [
+      0 0 0.03
+    ]
+  }
+}

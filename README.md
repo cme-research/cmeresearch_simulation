@@ -7,13 +7,144 @@ Uses **Webots** with ROS 2 Jazzy.
 
 | Directory | Description |
 |---|---|
+| `worlds/cmexamini/` | CMEXA Mini in an 8 x 6 m room (generic launch) |
 | `worlds/cmexaiii/webots/` | Webots world file for CMEXAIII |
-| `worlds/cmexamini/` | Early Webots prototype files |
-| `config/cmexaiii/` | ros2\_control controller configuration |
-| `resource/` | Webots driver URDF (hardware plugin config) |
-| `launch/` | Launch files |
+| `config/cmexaiii/` | ros2\_control controller configuration (CMEXAIII launch files) |
+| `resource/` | Webots part of the robot description (`<robot>/webots.xml`), CMEXAIII driver URDF |
+| `cmeresearch_simulation/` | Python: robot table, Webots plugins (ground truth, LaserScan) |
+| `launch/` | `webots.launch.py`, `nav.launch.py` (generic), CMEXAIII launch files |
 | `maps/` | Pre-built occupancy grid maps (house, laboriii) |
 | `scripts/` | Utility scripts (`joint_states_to_wheel_feedback.py`) |
+| `test/` | Unit tests, `full_mapping_navigation.sh` with its helpers in `test/sim/` |
+
+---
+
+## Webots simulation on the bringup stack (`webots.launch.py`)
+
+A robot-generic launch that simulates only the hardware and runs everything
+else from `cmeresearch_bringup`, so the simulation tests the same launch files
+and configs as the robot. Supported robots: `cmexamini` (CMEXA III and CMEXA
+follow; their older launch files below are unchanged).
+
+```bash
+# Webots + ros2_control + twist_mux + mqtt_bridge + map_pose_node
+ros2 launch cmeresearch_simulation webots.launch.py robot:=cmexamini
+# the same with the bringup nav stack
+ros2 launch cmeresearch_simulation webots.launch.py robot:=cmexamini nav:=mapping maps_dir:=/tmp/maps
+# the nav stack alone (start, stop and restart it while Webots keeps running)
+ros2 launch cmeresearch_simulation nav.launch.py robot:=cmexamini mode:=mapping maps_dir:=/tmp/maps
+ros2 launch cmeresearch_simulation nav.launch.py robot:=cmexamini mode:=localization \
+  maps_dir:=/tmp/maps map_name:=hall
+```
+
+| Argument (`webots.launch.py`) | Default | Description |
+|---|---|---|
+| `robot` | `cmexamini` | robot to simulate |
+| `nav` | `none` | `none`, `mapping` or `localization`: include `nav.launch.py` |
+| `maps_dir`, `map_name` | `/maps`, empty | where map_manager saves/loads maps; map for localization |
+| `gui` | `true` | Webots window; `false` runs headless (`--no-rendering`, set `WEBOTS_OFFSCREEN=1` without a display) |
+| `mode` | `realtime` | Webots run mode |
+| `port` | `1234` | Webots port, to run two simulations side by side (also use another `ROS_DOMAIN_ID`) |
+| `mqtt` | `true` | start mqtt_bridge with bringup's `mqtt_bridge_params.yaml` (needs a broker on localhost:1883) |
+| `wheel_separation` | empty | test only: override `wheel_separation` of the bringup drive controller (see below) |
+
+**What comes from where**
+
+| Part | Source |
+|---|---|
+| Webots world, ground truth, LaserScan plugin | this repo: `worlds/<robot>/`, `resource/<robot>/webots.xml`, `cmeresearch_simulation/` |
+| URDF | `cmeresearch_description` `urdf/<robot>/robot.urdf.xacro`; the launch swaps the ros2_control `<hardware>` for `webots_ros2_control::Ros2ControlSystem` and adds the `<webots>` block |
+| Drive controller | `cmeresearch_bringup` `config/<robot>/<robot>_base_diff_controllers.yaml`, spawned like `<robot>_hardware.launch.py` |
+| twist_mux, mqtt_bridge | `cmeresearch_bringup` `config/<robot>/twist_mux_*.yaml`, `mqtt_bridge_params.yaml` |
+| `/robot_pose` | `cmeresearch_robot_state` `map_pose_node` (map_manager needs it for "save & navigate") |
+| Nav2, slam_toolbox, map_manager, rosbridge | `cmeresearch_bringup` `launch/<robot>_nav_<mode>.launch.py`, with `use_sim_time` |
+| Wheel feedback | `scripts/joint_states_to_wheel_feedback.py` on `/cmexa_base/<wheel>/feedback` for the driven wheels |
+
+Nothing of bringup is copied here; the launch reads it from the installed
+`cmeresearch_bringup` share directory.
+
+**CMEXA Mini model** (`worlds/cmexamini/cmexamini.wbt`, ENU like ROS): the
+geometry of `urdf/cmexamini/` (wheel radius 0.035 m, track 0.150 m, wheelbase
+0.130 m, LD19 `base_laser` at (0.05, 0, 0.12)), motors on `front_right` and
+`rear_left` only (the other two have a motor with `maxTorque 0`, so
+ros2_control can command all four joints as with `cmexa_base`, but they roll
+freely). The wheels slide sideways easily (asymmetric friction), otherwise the
+diagonal drive cannot turn on the spot. 8 x 6 m room with boxes and wall
+stubs, the room of `cmexa_install` `tools/sim/fake_robot.py`; the robot starts
+at the origin facing +x.
+
+**Topics added by the simulation**
+
+| Topic | Type | Description |
+|---|---|---|
+| `/truth` | `geometry_msgs/PoseStamped` | true pose relative to the start pose (= map origin of a map recorded from there), 20 Hz, sim time |
+| `/scan` | `sensor_msgs/LaserScan` | 360 rays, 10 Hz, counter-clockwise, frame `base_laser` |
+
+The LaserScan comes from our plugin, not from webots_ros2_driver: the driver
+(2025.0.0) publishes a 360 degree scan from +pi to -pi with a negative
+`angle_increment` of 2pi/(N-1); slam_toolbox reads it mirrored and never
+corrects the odometry, and the step does not match Webots' rays (2pi/N).
+
+## Mapping and navigation test (`test/full_mapping_navigation.sh`)
+
+```bash
+source install/setup.bash      # workspace with this repo and its dependencies
+src/cmeresearch_simulation/test/full_mapping_navigation.sh cmexamini
+```
+
+Runs headless and in real time, takes about 4 to 5 minutes:
+
+1. `webots.launch.py nav:=none`, then `nav.launch.py mode:=mapping`
+2. drives a loop through the room (`test/sim/drive.py`, steering by `/truth`,
+   commands through twist_mux like the joystick)
+3. pose error `map -> base_link` vs `/truth`
+4. saves the map with map_manager (`/map_manager/command`, `"navigate": true`)
+5. stops the nav stack completely (Webots keeps running, the robot stays where it is)
+6. `nav.launch.py mode:=localization map_name:=...`: map_manager hands the
+   kept position to slam_toolbox (`/initialpose`); pose error again
+7. three Nav2 `NavigateToPose` goals across the room: status and pose error
+
+It exits 1 if a step fails, a pose error is 0.10 m or more (`MAX_ERROR`) or a
+goal does not succeed. Output (summary, launch logs, the saved map) goes to a
+new folder under `$TMPDIR` (or `OUT=...`). Environment: `ROS_DOMAIN_ID`
+(default 77), `WEBOTS_PORT`, `GUI=1`, `MQTT=1`, `WHEEL_SEPARATION`.
+
+Webots needs its IPC folder in `/tmp`: do not point `TMPDIR` elsewhere for the run.
+
+**Results** (Webots R2025a, ROS 2 Jazzy, bringup/description `jazzy_dev` of 2026-12-17):
+
+| Step | bringup as it is | `WHEEL_SEPARATION=0.150` (URDF track) |
+|---|---|---|
+| pose error after mapping (loop of about 14 m) | 5.52 m, yaw 158 deg: FAIL | 0.041 m, yaw 3.3 deg |
+| map save (`"navigate": true`) | ok | ok |
+| pose error after restarting in localization | 5.49 m: FAIL | 0.008 m, yaw 0.1 deg |
+| goal (3.3, 0.9): status / pose error | 6 (aborted) / 5.28 m | 4 / 0.030 m (robot 0.017 m from the goal) |
+| goal (5.0, -0.8): status / pose error | 6 / 5.41 m | 4 / 0.056 m (0.052 m from the goal) |
+| goal (-1.0, 1.0): status / pose error | 6 / 5.62 m | 4 / 0.050 m (0.041 m from the goal) |
+| run time | 236 s | 228 s |
+
+The run with `WHEEL_SEPARATION=0.150` passed three times in a row with
+errors within 1 cm of these. After the last goal the heading is off by about
+14 degrees: Nav2 turns the robot on the spot at the goal, and slam_toolbox only
+corrects the heading once the robot moves again (see below).
+
+**Why the bringup configuration fails in the simulation.**
+`config/cmexamini/cmexamini_base_diff_controllers.yaml` has
+`wheel_separation: 0.105`, but the URDF track is 0.150 m
+(`urdf/cmexamini/robot_properties.urdf.xacro`). With `open_loop: true` the
+odometry integrates the commanded twist, and the controller turns the wheels
+for a 0.105 m axle: the robot turns about 1.5 times less than the odometry
+says. slam_toolbox only adds a scan after the robot has moved about 0.3 m, so
+a turn on the spot is never corrected while it happens; after a 90 degree
+turn the heading is off by 30 degrees or more, outside the scan matcher's
+search window, and the map breaks. With `WHEEL_SEPARATION=0.150` (the URDF
+track) the same run passes. Which value is right for the real robot has to be
+measured on it (turn on the spot by a known angle and compare with
+`/cmexa_base_diff_controller/odom`).
+
+**CI**: not a CI job. A run takes 4 to 5 minutes plus the Webots image, needs
+real-time simulation and fails with the bringup configuration as it is (see
+above); run it locally before changing bringup launch files or configs.
 
 ---
 

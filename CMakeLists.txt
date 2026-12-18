@@ -2,6 +2,10 @@ cmake_minimum_required(VERSION 3.8)
 project(cmeresearch_simulation)
 
 find_package(ament_cmake REQUIRED)
+find_package(ament_cmake_python REQUIRED)
+
+# ── Python package (robot table, Webots ground-truth plugin) ──────────────────
+ament_python_install_package(${PROJECT_NAME})
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
@@ -9,6 +13,9 @@ if(BUILD_TESTING)
   # SPDX-License-Identifier: GPL-3.0-only, checked by the CI workflow.
   set(ament_cmake_copyright_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
+
+  find_package(ament_cmake_pytest REQUIRED)
+  ament_add_pytest_test(test_robots test/test_robots.py)
 endif()
 
 # ── Scripts ───────────────────────────────────────────────────────────────────
