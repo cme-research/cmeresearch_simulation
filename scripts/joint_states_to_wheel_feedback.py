@@ -15,7 +15,12 @@ joint_state_broadcaster output in Webots:
   current_position  joint position in motor microsteps
   input_voltage     held at the nominal 24 V the bricklets report
 
-remaining_steps and current_consumption are zero. Parameters:
+remaining_steps and current_consumption are zero.
+
+Like a stepper driver that found its bricklet, it also reports
+<topic_prefix>/<wheel>/state = "initialized" (std_msgs/String, transient
+local) once /joint_states contains the wheel, so sm_robot leaves
+Initializing with the same driver_topics as on the robot. Parameters:
 
   wheels             wheels with a driver (joint <wheel>_wheel_joint); default
                      all four of the CMEXA III, the CMEXA Mini has two
@@ -31,12 +36,17 @@ from cmeresearch_msgs.msg import TinkerStepperFeedback
 import rclpy
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile
 from sensor_msgs.msg import JointState
+from std_msgs.msg import String
 
 
 DEFAULT_WHEELS = ['front_left', 'front_right', 'rear_left', 'rear_right']
 DEFAULT_TOPIC_PREFIX = '/cmexaiii'
 NOMINAL_INPUT_VOLTAGE_MV = 24000
+# RobotState.DRIVER_INITIALIZED: what a stepper driver reports once its
+# bricklet is configured; the sim's "bricklet" is there with /joint_states.
+DRIVER_READY = 'initialized'
 
 # CMEXA III drive (robot_properties.urdf.xacro): full steps per motor
 # revolution, bricklet microstep mode and motor-to-wheel gear ratio.
@@ -72,6 +82,13 @@ class WheelFeedbackBridge(Node):
             )
             for wheel in wheels
         }
+        # Same QoS as the stepper driver's state publisher.
+        state_qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self._state_pubs = {
+            wheel: self.create_publisher(String, f'{prefix}/{wheel}/state', state_qos)
+            for wheel in wheels
+        }
+        self._ready = set()
         self._joint_to_wheel = {f'{wheel}_wheel_joint': wheel for wheel in wheels}
         self.create_subscription(JointState, '/joint_states', self._on_joint_state, 50)
 
@@ -92,6 +109,9 @@ class WheelFeedbackBridge(Node):
             fb.input_voltage = NOMINAL_INPUT_VOLTAGE_MV
             fb.current_consumption = 0
             self._pubs[wheel].publish(fb)
+            if wheel not in self._ready:
+                self._ready.add(wheel)
+                self._state_pubs[wheel].publish(String(data=DRIVER_READY))
 
 
 def main() -> None:

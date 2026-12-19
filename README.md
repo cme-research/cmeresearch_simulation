@@ -27,7 +27,7 @@ and configs as the robot. Supported robots: `cmexamini` (CMEXA III and CMEXA
 follow; their older launch files below are unchanged).
 
 ```bash
-# Webots + ros2_control + twist_mux + mqtt_bridge + map_pose_node
+# Webots + ros2_control + twist_mux + mqtt_bridge + sm_robot + map_pose_node
 ros2 launch cmeresearch_simulation webots.launch.py robot:=cmexamini
 # the same with the bringup nav stack
 ros2 launch cmeresearch_simulation webots.launch.py robot:=cmexamini nav:=mapping maps_dir:=/tmp/maps
@@ -55,10 +55,11 @@ ros2 launch cmeresearch_simulation nav.launch.py robot:=cmexamini mode:=localiza
 | Webots world, ground truth, LaserScan plugin | this repo: `worlds/<robot>/`, `resource/<robot>/webots.xml`, `cmeresearch_simulation/` |
 | URDF | `cmeresearch_description` `urdf/<robot>/robot.urdf.xacro`; the launch swaps the ros2_control `<hardware>` for `webots_ros2_control::Ros2ControlSystem` and adds the `<webots>` block |
 | Drive controller | `cmeresearch_bringup` `config/<robot>/<robot>_base_diff_controllers.yaml`, spawned like `<robot>_hardware.launch.py` |
-| twist_mux, mqtt_bridge | `cmeresearch_bringup` `config/<robot>/twist_mux_*.yaml`, `mqtt_bridge_params.yaml` |
+| twist_mux, mqtt_bridge | `cmeresearch_bringup` `config/<robot>/twist_mux_*.yaml` (incl. the e-stop lock on `/hardware/e_stop`), `mqtt_bridge_params.yaml` |
+| State machine, software e-stop | `cmeresearch_robot_state` `sm_robot` with `driver_topics` of the driven wheels, as in `<robot>_hardware.launch.py`: `/robot_state`, `/hardware/e_stop`, `/hardware/e_stop_trigger`, `/hardware/e_stop_reset`, `/robot_cmd` |
 | `/robot_pose` | `cmeresearch_robot_state` `map_pose_node` (map_manager needs it for "save & navigate") |
 | Nav2, slam_toolbox, map_manager, rosbridge | `cmeresearch_bringup` `launch/<robot>_nav_<mode>.launch.py`, with `use_sim_time` |
-| Wheel feedback | `scripts/joint_states_to_wheel_feedback.py` on `/cmexa_base/<wheel>/feedback` for the driven wheels |
+| Wheel feedback, driver state | `scripts/joint_states_to_wheel_feedback.py` on `/cmexa_base/<wheel>/feedback` for the driven wheels; it also reports `/cmexa_base/<wheel>/state` = `initialized` (latched) like a stepper driver that found its bricklet, so sm_robot leaves Initializing with the robot's own `driver_topics` |
 
 Nothing of bringup is copied here; the launch reads it from the installed
 `cmeresearch_bringup` share directory.
@@ -92,7 +93,7 @@ source install/setup.bash      # workspace with this repo and its dependencies
 src/cmeresearch_simulation/test/full_mapping_navigation.sh cmexamini
 ```
 
-Runs headless and in real time, takes about 4 to 5 minutes:
+Runs headless and in real time, takes about 5 to 6 minutes:
 
 1. `webots.launch.py nav:=none`, then `nav.launch.py mode:=mapping`
 2. drives a loop through the room (`test/sim/drive.py`, steering by `/truth`,
@@ -103,6 +104,21 @@ Runs headless and in real time, takes about 4 to 5 minutes:
 6. `nav.launch.py mode:=localization map_name:=...`: map_manager hands the
    kept position to slam_toolbox (`/initialpose`); pose error again
 7. three Nav2 `NavigateToPose` goals across the room: status and pose error
+8. software e-stop (`test/sim/estop.py`): a goal across the room; after about
+   3 s of driving `/hardware/e_stop_trigger`. Checks: linear speed from
+   `/truth` below 0.02 m/s within 1.0 s of the trigger and for 10 s after,
+   the goal ends canceled or aborted, `/robot_state` is `emergency_stop` and
+   `/hardware/e_stop` true. Then 0.2 m/s on `/teleop/cmd_vel` (the highest
+   twist_mux input) for 2 s must not move the robot; once that has stopped,
+   `ros2 service call /hardware/e_stop_reset std_srvs/srv/Trigger` must
+   succeed (robot standing still), `/robot_state` must be `idle` again and a
+   second reset must be refused (not in e-stop); the robot must not move for
+   5 s (the old goal is gone); a new goal must succeed with pose error < `MAX_ERROR`
+9. the same e-stop with `/robot_cmd` `"emergency_stop"`, reset with
+   `/robot_cmd` `"reset"` (what the webapp sends through MQTT), then a goal
+
+After mapping and at the end it prints the wheel odometry
+(`/cmexa_base_diff_controller/odom`) against `/truth`, for information only.
 
 It exits 1 if a step fails, a pose error is 0.10 m or more (`MAX_ERROR`) or a
 goal does not succeed. Output (summary, launch logs, the saved map) goes to a
@@ -111,8 +127,52 @@ new folder under `$TMPDIR` (or `OUT=...`). Environment: `ROS_DOMAIN_ID`
 
 Webots needs its IPC folder in `/tmp`: do not point `TMPDIR` elsewhere for the run.
 
-**Results** (Webots R2025a, ROS 2 Jazzy, bringup with
-`wheel_separation: 0.150` from cmeresearch_bringup#54, 2026-12-18):
+**Results with the software e-stop** (Webots R2025a, ROS 2 Jazzy, 2026-12-19;
+cmeresearch_bringup#56 `feat/estop-lock-mini-odometry`: e-stop lock in
+twist_mux, one driven wheel per side and `open_loop: false`;
+cmeresearch_robot_state#20 `feat/estop-lock-heartbeat` incl. 0d3d069; run time 334 s):
+
+| Step | Result |
+|---|---|
+| pose error after mapping | 0.015 m, yaw 3.3 deg |
+| odometry vs truth after mapping (loop of about 14 m) | 0.894 m, yaw 28.5 deg (information) |
+| map save, pose error after restarting in localization | ok, 0.014 m, yaw 0.5 deg |
+| goals (3.3, 0.9), (5.0, -0.8), (-1.0, 1.0): status / pose error | 4 / 0.027 m, 4 / 0.033 m, 4 / 0.013 m |
+| e-stop via `/hardware/e_stop_trigger` at 0.29 m/s (answer after 28 ms) | below 0.02 m/s after 0.88 s, 0.192 m after the trigger |
+| hold | 10.1 s below 0.02 m/s, max 0.005 m/s, no rotation |
+| goal of the e-stop, state | status 5 (canceled), `/robot_state` `emergency_stop`, `/hardware/e_stop` true |
+| 0.2 m/s on `/teleop/cmd_vel` for 2 s in the e-stop | moved 0.000 m |
+| reset via `/hardware/e_stop_reset`, second reset | success, `idle` within 1 s; refused: "not in emergency stop" |
+| 5 s after the reset | moved 0.000 m (old goal gone) |
+| new goal (3.3, 0.9): status / pose error | 4 / 0.024 m |
+| e-stop via `/robot_cmd` `"emergency_stop"` at 0.29 m/s | below 0.02 m/s after 0.86 s, 0.186 m; hold 10.1 s; goal canceled; `emergency_stop` / true |
+| reset via `/robot_cmd` `"reset"`, 5 s after | `idle` within 1 s, moved 0.000 m |
+| goal (-1.0, 1.0): status / pose error | 4 / 0.010 m |
+| odometry vs truth at the end | 1.100 m, yaw 19.8 deg (information) |
+
+The first run found that after a reset sm_robot stayed in `initializing` for
+the 30 s init timeout although the drivers were ready (fixed in
+cmeresearch_robot_state 0d3d069). twist_mux was unlocked meanwhile, so the robot
+could already drive; only the state was wrong.
+
+The stop time is what the software chain gives without a stepper driver:
+twist_mux only blocks its inputs under the lock (it publishes no zero
+twist), so the diff drive controller stops after its `cmd_vel_timeout`
+(0.5 s) and brakes with `linear.x.max_acceleration` (1.0 m/s^2, 0.3 s from
+0.29 m/s). On the robot the stepper drivers also brake at once on
+`emergency_stop` (or when the `/robot_state` heartbeat is silent for 1 s);
+that full brake is hardware-only and not covered here. The e-stop is a
+software stop, a supplement to the hardware e-stop, not a safety function.
+
+The odometry error is mostly heading: the Webots wheels slide sideways on
+purpose (two driven wheels on a diagonal), so turns on the spot slip, and the
+closed-loop odometry of the two driven wheels drifts in heading.
+slam_toolbox corrects it (pose error 1.5 cm). How well the real robot's
+odometry follows has to be measured on it.
+
+**Earlier results** (before the e-stop; bringup with
+`wheel_separation: 0.150` from cmeresearch_bringup#54, both wheels per side,
+`open_loop: true`, 2026-12-18):
 
 | Step | Result |
 |---|---|
@@ -138,7 +198,7 @@ tests: whether 0.150 m is right for the real robot has to be measured on it
 (turn on the spot by a known angle and compare with
 `/cmexa_base_diff_controller/odom`).
 
-**CI**: not a CI job. A run takes 4 to 5 minutes plus the Webots image and needs
+**CI**: not a CI job. A run takes 5 to 6 minutes plus the Webots image and needs
 real-time simulation; run it locally before changing bringup launch files or configs.
 
 ---

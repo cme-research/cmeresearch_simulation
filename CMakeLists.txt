@@ -16,6 +16,7 @@ if(BUILD_TESTING)
 
   find_package(ament_cmake_pytest REQUIRED)
   ament_add_pytest_test(test_robots test/test_robots.py)
+  ament_add_pytest_test(test_sim_motion test/test_sim_motion.py)
 endif()
 
 # ── Scripts ───────────────────────────────────────────────────────────────────
