@@ -36,6 +36,11 @@ class SimRobot:
         """Return the controller's velocity input, where twist_mux writes to."""
         return f'/{self.controller}/cmd_vel'
 
+    @property
+    def driver_state_topics(self) -> Tuple[str, ...]:
+        """Return the driver state topics sm_robot waits for (driver_topics)."""
+        return tuple(f'/cmexa_base/{wheel}/state' for wheel in self.driven_wheels)
+
 
 ROBOTS = {
     'cmexamini': SimRobot(
