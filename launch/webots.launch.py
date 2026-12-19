@@ -10,12 +10,15 @@ Starts only what replaces the hardware container's hardware: Webots with the
 robot's world, Ros2Supervisor, webots_ros2_driver with webots_ros2_control,
 robot_state_publisher with the robot's URDF from cmeresearch_description
 (ros2_control hardware swapped for Webots), the controller spawners, the
-wheel feedback bridge and the ground truth on /truth.
+wheel feedback bridge (feedback and driver state of the driven wheels) and
+the ground truth on /truth.
 
 Everything else is read from cmeresearch_bringup: the controller config,
-twist_mux and mqtt_bridge with config/<robot>/ (as in <robot>_hardware.launch.py),
-map_pose_node, and with nav:=mapping|localization the nav launch file
-(see nav.launch.py, which can also be started and stopped on its own).
+twist_mux (with the e-stop lock on /hardware/e_stop) and mqtt_bridge with
+config/<robot>/ (as in <robot>_hardware.launch.py), the state machine sm_robot
+(cmeresearch_robot_state: /robot_state, software e-stop services), map_pose_node,
+and with nav:=mapping|localization the nav launch file (see nav.launch.py,
+which can also be started and stopped on its own).
 """
 import os
 import tempfile
@@ -173,6 +176,20 @@ def _launch_setup(context):
         parameters=[os.path.join(bringup_config, 'mqtt_bridge_params.yaml')],
         condition=IfCondition(LaunchConfiguration('mqtt')),
     )
+    # State machine with the software e-stop (/hardware/e_stop lock for
+    # twist_mux, /hardware/e_stop_trigger and _reset, Nav2 goal cancel), set up
+    # as in <robot>_hardware.launch.py: it waits for the driven wheels' driver
+    # states, which the wheel feedback bridge reports for the simulated wheels.
+    sm_robot = Node(
+        package='cmeresearch_robot_state',
+        executable='sm_robot_node',
+        name='sm_robot',
+        output='screen',
+        parameters=[use_sim_time, {
+            'driver_topics': list(sim.driver_state_topics),
+            'init_timeout_sec': 30.0,
+        }],
+    )
     # map->base_link as /robot_pose; map_manager uses it for "save & navigate".
     map_pose = Node(
         package='cmeresearch_robot_state',
@@ -192,6 +209,7 @@ def _launch_setup(context):
         wheel_feedback,
         twist_mux,
         mqtt_bridge,
+        sm_robot,
         map_pose,
         RegisterEventHandler(OnProcessExit(
             target_action=webots, on_exit=[EmitEvent(event=Shutdown())])),

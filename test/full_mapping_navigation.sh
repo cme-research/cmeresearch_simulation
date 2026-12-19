@@ -16,6 +16,19 @@
 #   6. nav.launch.py mode:=localization map_name:=<map>; map_manager hands the
 #      kept position to slam_toolbox (/initialpose); pose error again
 #   7. Nav2 goals across the room: status and pose error after each
+#   8. software e-stop (sm_robot, twist_mux lock, Nav2 cancel; test/sim/estop.py):
+#      a goal across the room, e-stop via /hardware/e_stop_trigger after ~3 s of
+#      driving: stopped (/truth speed < 0.02 m/s) within 1 s and for 10 s, goal
+#      canceled/aborted, /robot_state emergency_stop, /hardware/e_stop true;
+#      0.2 m/s on /teleop/cmd_vel for 2 s must not move it; reset via
+#      `ros2 service call /hardware/e_stop_reset` succeeds (a second one is
+#      refused); no motion for 5 s after the reset; a new goal succeeds
+#   9. the same with /robot_cmd "emergency_stop" and "reset" (what the webapp
+#      sends through MQTT)
+# Also reports the wheel odometry vs /truth after mapping and at the end
+# (information only). The e-stop is a software stop, a supplement to the
+# hardware e-stop and not a safety function; in Webots there is no stepper
+# driver, so only the twist_mux lock and the controller stop the robot.
 # Exits 1 if a step fails, a pose error is >= MAX_ERROR or a goal does not
 # succeed. Output and logs: $OUT (default: new folder under ${TMPDIR:-/tmp}).
 #
@@ -38,7 +51,10 @@ export ROS_AUTOMATIC_DISCOVERY_RANGE=${ROS_AUTOMATIC_DISCOVERY_RANGE:-LOCALHOST}
 [ "$GUI" = 1 ] || export WEBOTS_OFFSCREEN=1
 mkdir -p "$MAPS"
 case $ROBOT in
-  cmexamini) GOALS=("3.3 0.9" "5.0 -0.8" "-1.0 1.0") ;;
+  # ESTOP_GOALS: goal for the e-stop via service, goal after its reset, goal
+  # for the e-stop via /robot_cmd, goal after that reset
+  cmexamini) GOALS=("3.3 0.9" "5.0 -0.8" "-1.0 1.0")
+             ESTOP_GOALS=("5.0 -0.8" "3.3 0.9" "-1.0 1.0" "-1.0 1.0") ;;
   *) echo "no route and goals for $ROBOT"; exit 2 ;;
 esac
 
@@ -128,6 +144,7 @@ check 'map -> base_link while mapping' python3 "$SIM/pose_error.py" mapping_star
 check 'drive' python3 "$SIM/drive.py"
 sleep 3
 check 'pose error after mapping' python3 "$SIM/pose_error.py" after_mapping --max-error "$MAX_ERROR"
+check 'odometry after mapping' python3 "$SIM/odom_error.py" after_mapping
 
 # 4: save & navigate
 check 'map save' python3 "$SIM/map_manager_cmd.py" save "$MAP" --navigate
@@ -148,6 +165,47 @@ for goal in "${GOALS[@]}"; do
   check "pose error at goal $gx $gy" python3 "$SIM/pose_error.py" "goal_${gx}_${gy}" \
     --max-error "$MAX_ERROR"
 done
+
+goal_and_pose() {  # goal_and_pose <x> <y> <label>
+  check "goal $1 $2 ($3)" python3 "$SIM/nav_goal.py" "$1" "$2" --timeout 150
+  sleep 2
+  check "pose error at goal $1 $2 ($3)" python3 "$SIM/pose_error.py" "${3}_goal_${1}_${2}" \
+    --max-error "$MAX_ERROR"
+}
+reset_service() {  # reset_service ok|refused: ros2 service call /hardware/e_stop_reset
+  local out
+  out=$(timeout 20 ros2 service call /hardware/e_stop_reset std_srvs/srv/Trigger 2>&1 |
+    grep -m1 'success=')
+  log "reset via /hardware/e_stop_reset (expect $1): $out"
+  case $1:$out in
+    ok:*success=True*|refused:*success=False*) ;;
+    *) log "FAIL: reset via /hardware/e_stop_reset, expected $1"; FAILED=$((FAILED + 1)) ;;
+  esac
+}
+
+# 8: e-stop via the service, while driving
+read -r gx gy <<< "${ESTOP_GOALS[0]}"
+check 'state before the e-stop' python3 "$SIM/estop.py" state idle --e-stop false --timeout 10
+check 'e-stop via /hardware/e_stop_trigger' python3 "$SIM/estop.py" stop "$gx" "$gy" --via service
+check 'e-stop lock against teleop' python3 "$SIM/estop.py" lock --topic /teleop/cmd_vel \
+  --speed 0.2 --seconds 2
+reset_service ok
+check 'state after reset' python3 "$SIM/estop.py" state idle --e-stop false --timeout 10
+reset_service refused
+check 'no motion after reset (old goal gone)' python3 "$SIM/estop.py" still --seconds 5
+read -r gx gy <<< "${ESTOP_GOALS[1]}"
+goal_and_pose "$gx" "$gy" after_estop_reset
+
+# 9: e-stop and reset via /robot_cmd, as the webapp sends them through MQTT
+read -r gx gy <<< "${ESTOP_GOALS[2]}"
+check 'e-stop via /robot_cmd' python3 "$SIM/estop.py" stop "$gx" "$gy" --via robot_cmd
+check 'reset via /robot_cmd' python3 "$SIM/estop.py" reset-cmd
+check 'state after /robot_cmd reset' python3 "$SIM/estop.py" state idle --e-stop false \
+  --timeout 10
+check 'no motion after /robot_cmd reset' python3 "$SIM/estop.py" still --seconds 5
+read -r gx gy <<< "${ESTOP_GOALS[3]}"
+goal_and_pose "$gx" "$gy" after_robot_cmd_reset
+check 'odometry at the end' python3 "$SIM/odom_error.py" end
 
 log "run took $((SECONDS - START)) s, $FAILED failed check(s); logs in $OUT"
 [ "$FAILED" -eq 0 ] && log PASSED || log FAILED

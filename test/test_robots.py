@@ -56,6 +56,8 @@ def test_robot_files_exist(name):
     devices = (PKG / robot.webots_devices).read_text()
     assert ET.fromstring(devices).tag == 'webots'
     assert robot.cmd_vel == f'/{robot.controller}/cmd_vel'
+    assert robot.driver_state_topics == tuple(
+        f'/cmexa_base/{wheel}/state' for wheel in robot.driven_wheels)
 
 
 def test_world_device_names_match_urdf_joints():
